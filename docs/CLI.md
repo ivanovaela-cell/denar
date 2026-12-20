@@ -122,14 +122,14 @@ denar check FILE.den [--source ID] [--dish D]
 
 ```
 Denar 0.1.0 — диагностика окружения
-Python: 3.14.3 (D:\denar\.venv\Scripts\python.exe)
+Python: 3.14.3 (C:\Python314\python.exe)
 Система: Windows 10
 
 Excel (.xlsx, --excel):   openpyxl 3.1.5 — есть
 PDF с текстовым слоем:    pdfplumber 0.11.11 — есть
 OCR, рендер страниц PDF:  pypdfium2 5.15.2 — есть
 OCR, распознавание:       tesserocr 2.13.0 — есть
-Данные Tesseract: D:\denar\.venv\share\tessdata (eng, rus)
+Данные Tesseract: C:\Python314\share\tessdata (eng, rus)
 OCR: готов (языки по умолчанию: rus+eng)
 ```
 
