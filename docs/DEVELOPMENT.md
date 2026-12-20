@@ -74,7 +74,7 @@ docs/             документация (QUICKSTART, CLI, LANGUAGE, IMPORT, A
 python -m pip wheel . --no-deps -w dist
 ```
 
-Портативный архив для Windows (`dist/denar-0.2.0-win64.zip`):
+Портативный архив для Windows (`dist/denar-0.2.1-win64.zip`):
 
 ```
 python scripts/build_windows.py

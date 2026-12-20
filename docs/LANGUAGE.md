@@ -194,7 +194,7 @@ denar report examples/borscht.den --compare market market2 --excel diff.xlsx
 * `Money / Qty -> Rate` округляет до копейки half-up; обратное `Rate * Qty`
   может терять до 1 копейки на единицу — известное ограничение MVP.
 * Excel-выгрузка и чтение `.xlsx`-прайсов требуют `openpyxl` (см. `requirements.txt`).
-* Импорт прайсов читает `.csv`, `.xlsx` и `.pdf` (требуется `pdfplumber`);
+* Импорт прайсов читает `.csv`, `.txt`, `.tsv`, `.xlsx` и `.pdf` (требуется `pdfplumber`);
   PDF-сканы распознаются с `--ocr` (нужны `tesserocr`, `pypdfium2` и данные
   Tesseract `rus`/`eng` — см. «Импорт PDF-сканов (OCR)»); без `--ocr` скан даёт
   `skipped` с причиной `PDF без текстового слоя (нужен OCR)`. Качество OCR

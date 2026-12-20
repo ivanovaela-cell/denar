@@ -247,7 +247,7 @@ def run_import_wizard(
     say = print if output_fn is None else output_fn
     say("Мастер импорта прайса: ответьте на вопросы (Enter — значение по умолчанию).")
     raw = _ask(
-        "Файл прайса (.xlsx, .csv или .pdf; можно перетащить файл в окно): ",
+        "Файл прайса (.xlsx, .csv, .txt, .tsv или .pdf; можно перетащить файл в окно): ",
         input_fn,
     )
     if raw is None:

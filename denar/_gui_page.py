@@ -65,8 +65,8 @@ _PAGE_BODY = r"""<body>
 
   <div class="card">
     <h2>Шаг 1. Прайс поставщика <span class="hint">(необязательно, если цены уже записаны в .den)</span></h2>
-    <div class="hint">Excel (.xlsx), CSV или PDF. Прайс с тем же именем источника, что в файле калькуляции, обновляет цены на месте.</div>
-    <input id="price-file" type="file" accept=".xlsx,.csv,.pdf">
+    <div class="hint">Excel (.xlsx), CSV, текст (.txt или .tsv — разделители ; , или табуляция) или PDF. Прайс с тем же именем источника, что в файле калькуляции, обновляет цены на месте.</div>
+    <input id="price-file" type="file" accept=".xlsx,.xls,.csv,.txt,.tsv,.pdf">
     <div class="row">
       <div>
         <label class="field" for="source-id">Имя источника цен</label>
@@ -81,9 +81,9 @@ _PAGE_BODY = r"""<body>
   </div>
 
   <div class="card">
-    <h2>Шаг 2. Калькуляция (.den)</h2>
-    <div class="hint">Выберите файл .den — список блюд и источников цен заполнится автоматически.</div>
-    <input id="den-file" type="file" accept=".den,.txt">
+    <h2>Шаг 2. Калькуляция (.den или .txt)</h2>
+    <div class="hint">Выберите файл калькуляции — .den или обычный текст (.txt): список блюд и источников цен заполнится автоматически.</div>
+    <input id="den-file" type="file">
     <div class="row">
       <div>
         <label class="field" for="dish">Блюдо</label>
@@ -368,7 +368,7 @@ _PAGE_SCRIPT_A = r"""<script>
   document.addEventListener("keydown", function (event) {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { $("calc-btn").click(); }
   });
-  setStatus("Выберите файл прайса и (или) файл калькуляции .den — затем «Рассчитать».");
+  setStatus("Выберите файл прайса и (или) файл калькуляции (.den или .txt) — затем «Рассчитать».");
 })();
 </script>
 </body>

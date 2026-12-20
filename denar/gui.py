@@ -13,7 +13,9 @@ Windows) нет модуля ``_tkinter`` и библиотек Tcl/Tk — ``imp
 * сервер слушает **только** ``127.0.0.1`` и случайный свободный порт
   (``port=0``); после запуска браузер открывается на ``http://127.0.0.1:<порт>/``;
 * страница (``PAGE_HTML``) — один файл без внешних ресурсов: выбор прайса
-  (.xlsx/.csv/.pdf, для скана — флажок OCR), выбор файла калькуляции ``.den``,
+  (``.xlsx``/``.csv``/``.txt``/``.tsv``/``.pdf``, для скана — флажок OCR),
+  выбор файла калькуляции — ``.den`` или обычный текст (``.txt`` и любой
+  другой текстовый файл: расширение не проверяется, содержимое идёт в парсер),
   выбор блюда и источника цен (или сравнение двух источников), кнопка
   «Рассчитать», вывод текстового отчёта, кнопка «Скачать Excel» (через
   ``openpyxl``, если он есть), кнопка «Скачать .den» (обновлённый черновик) и
@@ -124,8 +126,12 @@ DRAIN_BODY_BYTES = 1024 * 1024
 #: Страница окна расчёта (HTML с подставленной версией пакета).
 PAGE_HTML: str = PAGE_TEMPLATE.replace("{{VERSION}}", __version__)
 
-#: Расширения файла прайса, которые понимает импорт.
-PRICE_SUFFIXES = (".xlsx", ".csv", ".pdf")
+#: Расширения файла прайса, которые понимает импорт: таблицы (Excel, CSV и
+#: текст с разделителями) и PDF.
+PRICE_SUFFIXES = (".xlsx", ".xlsm", ".csv", ".txt", ".tsv", ".pdf")
+
+#: Старый двоичный Excel: не читается openpyxl — подсказываем сохранить как .xlsx.
+PRICE_OLD_XLS_SUFFIX = ".xls"
 
 #: Допустимый id источника (как в .den: буква/«_», далее буквы/цифры/«_»).
 _SOURCE_ID_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -217,12 +223,13 @@ def _decode_upload(entry: object, label: str) -> tuple[str, bytes]:
 
 
 def _decode_den_text(raw: bytes, name: str) -> str:
-    """Текст .den из байтов (UTF-8, BOM допускается)."""
+    """Текст калькуляции из байтов (UTF-8, BOM допускается)."""
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise GuiError(
-            f"файл {name} не в кодировке UTF-8: сохраните калькуляцию в UTF-8"
+            f"файл {name} не в кодировке UTF-8: калькуляция (.den или .txt) "
+            "должна быть текстовым файлом в UTF-8"
         ) from None
 
 
@@ -268,18 +275,31 @@ def _resolve_source_id(payload: dict, program: Program | None) -> str:
     return "market"
 
 
+PRICE_NOT_TABLE_HINT = (
+    "не похож на таблицу: не удалось найти колонки «наименование», «цена» и "
+    "«единица измерения». Нужна таблица — Excel .xlsx или текст с разделителями "
+    "(; , или табуляция): в каждой строке товар, цена и единица (кг, г, л, мл, шт)"
+)
+
+
 def _import_price(
     price_name: str, price_bytes: bytes, payload: dict, program: Program | None
 ) -> tuple[ImportResult, str]:
-    """Импортирует прайс (xlsx/csv/pdf) и возвращает ``(результат, source_id)``.
+    """Импортирует прайс (xlsx/csv/txt/tsv/pdf) и возвращает ``(результат, source_id)``.
 
     Файл из браузера пишется во временный каталог и обрабатывается тем же
     ``importers.import_table`` / ``importers.import_pdf``, что и в CLI.
     """
     suffix = Path(price_name).suffix.lower()
+    if suffix == PRICE_OLD_XLS_SUFFIX:
+        raise GuiError(
+            f"прайс {price_name}: старый формат Excel .xls не поддерживается — "
+            "откройте файл в Excel и сохраните как .xlsx или .csv"
+        )
     if suffix not in PRICE_SUFFIXES:
         raise GuiError(
-            f"прайс: поддерживаются .xlsx, .csv и .pdf, получено: {price_name}"
+            "прайс: поддерживаются .xlsx, .csv, .txt, .tsv и .pdf, "
+            f"получено: {price_name}"
         )
     use_ocr = bool(payload.get("ocr"))
     if use_ocr and suffix != ".pdf":
@@ -304,13 +324,20 @@ def _import_price(
                 ocr_lang=payload.get("ocr_lang") or None,
             )
         else:
-            result = import_table(
-                path,
-                source_id=source_id,
-                source_name=source_name,
-                date=date,
-                skip_rows=skip_rows,
-            )
+            try:
+                result = import_table(
+                    path,
+                    source_id=source_id,
+                    source_name=source_name,
+                    date=date,
+                    skip_rows=skip_rows,
+                )
+            except DenarImportError as exc:
+                if "не удалось определить колонку" in str(exc):
+                    raise GuiError(
+                        f"прайс {price_name} {PRICE_NOT_TABLE_HINT}"
+                    ) from None
+                raise
     if result.imported_count == 0 and result.skipped_count:
         reasons = {row.reason for row in result.skipped}
         if reasons == {PDF_NO_TEXT_REASON}:
@@ -334,17 +361,16 @@ def _calculate(payload: dict, info: dict, *, want_excel: bool) -> dict:
     den_text: str | None = None
     program: Program | None = None
     if den_entry is not None:
-        den_name, den_bytes = _decode_upload(den_entry, "калькуляция .den")
-        if Path(den_name).suffix.lower() != ".den":
-            raise GuiError(
-                f"калькуляция должна быть файлом .den, получено: {den_name}"
-            )
+        den_name, den_bytes = _decode_upload(den_entry, "калькуляция (.den или .txt)")
+        # Расширение не проверяем: калькуляцию могли сохранить как .txt (или
+        # вообще без расширения) — текст идёт в парсер, ошибка разбора покажет
+        # номер строки.
         den_text = _decode_den_text(den_bytes, den_name)
         program = _parse_text(den_text)
         info["dishes"] = list(program.dishes)
         info["sources"] = [source.id for source in program.sources]
     if price_entry is None and den_text is None:
-        raise GuiError("выберите файл прайса или файл калькуляции .den")
+        raise GuiError("выберите файл прайса или файл калькуляции (.den или .txt)")
 
     import_summary: str | None = None
     warnings: list[str] = []
@@ -503,9 +529,11 @@ def calculate(payload: dict) -> dict:
 
     Поля запроса: ``den`` и ``price`` (``{"name", "b64"}`` или ``None``),
     ``source_id``, ``skip_rows``, ``ocr``, ``ocr_lang``, ``dish``,
-    ``source``, ``compare_a``, ``compare_b``. Ошибки пользователя
-    возвращаются как ``{"ok": False, "error": "..."}`` (у ошибок .den — с
-    номером строки), списки ``dishes``/``sources`` остаются заполненными.
+    ``source``, ``compare_a``, ``compare_b``. ``den`` — любой текстовый файл
+    (``.den``, ``.txt`` и т. п., расширение не проверяется). Ошибки
+    пользователя возвращаются как ``{"ok": False, "error": "..."}`` (у ошибок
+    разбора калькуляции — с номером строки), списки ``dishes``/``sources``
+    остаются заполненными.
     """
     info: dict = {}
     try:
@@ -778,13 +806,13 @@ class GuiHandler(BaseHTTPRequestHandler):
             )
 
     def _post_inspect(self) -> None:
-        """``/api/inspect``: блюда и источники выбранного .den."""
+        """``/api/inspect``: блюда и источники выбранной калькуляции (.den/.txt)."""
         payload = self._read_json()
         entry = payload.get("den") or None
         if entry is None:
-            raise _BodyError(400, "не передан файл .den")
+            raise _BodyError(400, "не передан файл калькуляции (.den или .txt)")
         try:
-            name, raw = _decode_upload(entry, "калькуляция .den")
+            name, raw = _decode_upload(entry, "калькуляция (.den или .txt)")
             text = _decode_den_text(raw, name)
             data = inspect_den(text)
         except USER_ERRORS as exc:

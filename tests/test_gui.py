@@ -124,6 +124,9 @@ def test_page_html_has_controls_and_version():
         "/api/excel",
         "/api/quit",
         "127.0.0.1",
+        # подсказки: калькуляция — .den или .txt, прайс — Excel/CSV/TXT/TSV/PDF
+        "Шаг 2. Калькуляция (.den или .txt)",
+        'accept=".xlsx,.xls,.csv,.txt,.tsv,.pdf"',
     ):
         assert marker in page
     assert "http://" not in page
@@ -322,10 +325,40 @@ def test_calculate_den_not_utf8(gui_url):
     assert "UTF-8" in data["error"]
 
 
-def test_calculate_den_wrong_suffix(gui_url):
-    data = _post(gui_url + "/api/calculate", {"den": _upload("calc.txt", MINI_DEN)})
+def test_calculate_den_txt_renamed_borscht(gui_url):
+    """.txt вместо .den: расширение не важно, калькуляция считается."""
+    data = _post(
+        gui_url + "/api/calculate",
+        {"den": _upload("borscht.txt", BORSCHT.read_bytes())},
+    )
+    assert data["ok"] is True, data.get("error")
+    assert data["kind"] == "report"
+    assert "112,88" in data["report"]
+    assert data["dishes"] == ["borscht"]
+    assert data["sources"] == ["market", "market2"]
+
+
+def test_calculate_den_any_name_without_extension(gui_url):
+    data = _post(gui_url + "/api/calculate", {"den": _upload("калькуляция", MINI_DEN)})
+    assert data["ok"] is True, data.get("error")
+    assert "2,50" in data["report"]
+
+
+def test_calculate_den_txt_garbage_has_line_number(gui_url):
+    """Мусор в .txt — понятная ошибка парсера с номером строки, не падение."""
+    text = 'source market "Рынок" date "2026-01-15"\nнепонятная строка\n'
+    data = _post(gui_url + "/api/calculate", {"den": _upload("мусор.txt", text)})
     assert data["ok"] is False
-    assert ".den" in data["error"]
+    assert "Строка 2" in data["error"]
+
+
+def test_inspect_den_txt_is_accepted(gui_url):
+    data = _post(
+        gui_url + "/api/inspect", {"den": _upload("calc.txt", MINI_DEN)}
+    )
+    assert data["ok"] is True, data.get("error")
+    assert data["dishes"] == ["dish"]
+    assert data["sources"] == ["market"]
 
 
 def test_calculate_den_eval_error_keeps_lists(gui_url):
@@ -429,10 +462,63 @@ def test_calculate_price_bad_source_id(gui_url):
 def test_calculate_price_unsupported_suffix(gui_url):
     data = _post(
         gui_url + "/api/calculate",
-        {"price": _upload("price.txt", "name;price;unit\n"), "source_id": "m"},
+        {"price": _upload("price.docx", "PK\x03\x04"), "source_id": "m"},
     )
     assert data["ok"] is False
-    assert "поддерживаются .xlsx, .csv и .pdf" in data["error"]
+    assert "поддерживаются .xlsx, .csv, .txt, .tsv и .pdf" in data["error"]
+    assert "price.docx" in data["error"]
+
+
+def test_calculate_price_txt_semicolon(gui_url):
+    """Прайс .txt с разделителем «;» читается как CSV."""
+    price = "Наименование;Цена;Ед\nМука в/с;60,00;кг\nСоль;abc;кг\n"
+    data = _post(
+        gui_url + "/api/calculate",
+        {"price": _upload("прайс.txt", price), "source_id": "market3", "skip_rows": 1},
+    )
+    assert data["ok"] is True, data.get("error")
+    assert data["kind"] == "import"
+    assert "Добавлено price: 1" in data["import_summary"]
+    assert "Пропущено: 1" in data["import_summary"]
+    assert data["den_name"] == "прайс.den"
+    text = base64.b64decode(data["den_text_b64"]).decode("utf-8")
+    assert "price muka_v_s 60,00 per kg from market3" in text
+    parse(text)
+
+
+def test_calculate_price_txt_tab_delimiter(gui_url):
+    """Прайс .txt с табуляцией (скопирован из Excel) тоже читается."""
+    price = "Наименование\tЦена\tЕд\nСахар\t80,00\tкг\n"
+    data = _post(
+        gui_url + "/api/calculate",
+        {"price": _upload("price.txt", price), "source_id": "market3", "skip_rows": 1},
+    )
+    assert data["ok"] is True, data.get("error")
+    assert "Добавлено price: 1" in data["import_summary"]
+    text = base64.b64decode(data["den_text_b64"]).decode("utf-8")
+    assert "price sakhar 80,00 per kg from market3" in text
+
+
+def test_calculate_price_garbage_txt_is_clear_error(gui_url):
+    """Файл .txt с мусором — понятная ошибка «не похож на таблицу», не падение."""
+    data = _post(
+        gui_url + "/api/calculate",
+        {
+            "price": _upload("мусор.txt", "просто текст без таблицы\nвторая строка\n"),
+            "source_id": "market3",
+        },
+    )
+    assert data["ok"] is False
+    assert "не похож на таблицу" in data["error"]
+    assert "мусор.txt" in data["error"]
+    assert "трассировк" not in data["error"].lower()
+
+
+def test_calculate_price_old_xls_explains_save_as_xlsx(gui_url):
+    payload = {"price": {"name": "price.xls", "b64": _b64(b"\xd0\xcf\x11\xe0\xa1\xb1")}}
+    data = _post(gui_url + "/api/calculate", {**payload, "source_id": "m"})
+    assert data["ok"] is False
+    assert ".xls" in data["error"] and ".xlsx" in data["error"]
 
 
 def test_calculate_ocr_only_for_pdf(gui_url):

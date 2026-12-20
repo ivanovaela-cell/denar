@@ -422,6 +422,9 @@ class TestCsvReading:
         assert detect_csv_delimiter("a,b,c\n1,2,3\n") == ","
         assert detect_csv_delimiter('"a;b",c\n1,2\n') == ","
         assert detect_csv_delimiter("одно поле\n") == ","
+        assert detect_csv_delimiter("a\tb\tc\n1\t2\t3\n") == "\t"
+        assert detect_csv_delimiter("Наименование\tЦена\tЕд\n") == "\t"
+        assert detect_csv_delimiter("Таблица;с ; и \t табуляцией\n") == ";"
 
     @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1251"])
     def test_encodings(self, tmp_path, encoding):
@@ -431,17 +434,55 @@ class TestCsvReading:
         assert [p.item_slug for p in result.prices] == ["moloko"]
         assert result.prices[0].price == Money(9050)
 
+    def test_txt_with_semicolon(self, tmp_path):
+        path = tmp_path / "price.txt"
+        path.write_text("Наименование;Цена;Ед\nМука в/с;60,00;кг\n", encoding="utf-8")
+        result = import_table(path, source_id="market3", skip_rows=1)
+        assert result.imported_count == 1
+        assert result.skipped_count == 0
+        imported = result.prices[0]
+        assert imported.item_slug == "muka_v_s"
+        assert imported.price == Money(6000)
+        assert imported.unit is Unit.KG
+        assert imported.row_no == 2
+
+    def test_txt_with_commas(self, tmp_path):
+        path = tmp_path / "price.txt"
+        path.write_text("Наименование,Цена,Ед\nГовядина,520.00,кг\n", encoding="utf-8")
+        result = import_table(path, source_id="market3", skip_rows=1)
+        assert [p.item_slug for p in result.prices] == ["govyadina"]
+        assert result.prices[0].price == Money(52000)
+
+    def test_tsv_with_tabs(self, tmp_path):
+        path = tmp_path / "price.tsv"
+        path.write_text("Наименование\tЦена\tЕд\nСахар\t80,00\tкг\n", encoding="utf-8")
+        result = import_table(path, source_id="market3", skip_rows=1)
+        assert result.imported_count == 1
+        assert result.skipped_count == 0
+        assert result.prices[0].item_slug == "sakhar"
+        assert result.prices[0].price == Money(8000)
+        assert result.prices[0].row_no == 2
+
+    def test_garbage_txt_error_mentions_column(self, tmp_path):
+        path = tmp_path / "мусор.txt"
+        path.write_text("просто текст\nбез таблицы\n", encoding="utf-8")
+        with pytest.raises(DenarImportError) as excinfo:
+            import_table(path, source_id="market3")
+        assert "не удалось определить колонку" in str(excinfo.value)
+
     def test_missing_file(self, tmp_path):
         with pytest.raises(DenarImportError) as excinfo:
             import_table(tmp_path / "nope.csv", source_id="market3")
         assert "не найден" in str(excinfo.value)
 
     def test_unsupported_extension(self, tmp_path):
-        path = tmp_path / "price.txt"
+        path = tmp_path / "price.dat"
         path.write_text("a;b;c\n", encoding="utf-8")
         with pytest.raises(DenarImportError) as excinfo:
             import_table(path, source_id="market3")
-        assert ".csv" in str(excinfo.value) and ".xlsx" in str(excinfo.value)
+        message = str(excinfo.value)
+        assert ".csv" in message and ".xlsx" in message and ".txt" in message
+        assert ".xls" in message  # подсказка про старый формат Excel
 
 
 class TestXlsxReading:

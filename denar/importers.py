@@ -9,9 +9,10 @@ price_col=None, unit_col=None, skip_rows=0, aliases=None, ocr=False,
 ocr_lang=None, ocr_dpi=300, ocr_engine=None) -> ImportResult`` (шаг 10 — PDF
 с текстовым слоем; шаг 11 — OCR страниц-сканов).
 
-Форматы: ``.csv`` (разделитель ``,`` или ``;`` — по первой строке), ``.xlsx``
-(openpyxl; если не установлен — ``DenarImportError`` с подсказкой установить)
-и ``.pdf`` (pdfplumber; если не установлен — ``DenarImportError`` с подсказкой).
+Форматы: ``.csv``, ``.txt`` и ``.tsv`` (разделитель ``,``, ``;`` или табуляция
+— по первой строке; кодировки UTF-8/BOM/cp1251), ``.xlsx`` (openpyxl; если не
+установлен — ``DenarImportError`` с подсказкой установить) и ``.pdf``
+(pdfplumber; если не установлен — ``DenarImportError`` с подсказкой).
 
 PDF (шаг 10): ``page.extract_text()`` должен дать не меньше
 ``PDF_MIN_TEXT_CHARS`` (50) символов на страницу; страница короче считается
@@ -551,9 +552,11 @@ def _count_delimiter_outside_quotes(line: str, delimiter: str) -> int:
 
 
 def detect_csv_delimiter(text: str) -> str:
-    """``";"`` или ``","`` — по первой непустой строке (вне кавычек).
+    """``";"``, ``","`` или табуляция — по первой непустой строке (вне кавычек).
 
-    Если разделителей в первой строке нет вовсе — возвращается ``","``.
+    Табуляция возвращается, когда её в первой строке больше, чем ``;`` и ``,``
+    (TSV и текстовые прайсы, скопированные из Excel). Если разделителей в
+    первой строке нет вовсе — возвращается ``","``.
     """
     first_line = ""
     for line in text.splitlines():
@@ -562,6 +565,9 @@ def detect_csv_delimiter(text: str) -> str:
             break
     semicolons = _count_delimiter_outside_quotes(first_line, ";")
     commas = _count_delimiter_outside_quotes(first_line, ",")
+    tabs = _count_delimiter_outside_quotes(first_line, "\t")
+    if tabs > max(semicolons, commas):
+        return "\t"
     return ";" if semicolons > commas else ","
 
 
@@ -630,20 +636,23 @@ def _read_xlsx(path: Path, sheet: str | None) -> list[RawRow]:
 
 
 def read_table_rows(path: str | Path, *, sheet: str | None = None) -> list[RawRow]:
-    """Читает ``.csv`` или ``.xlsx`` в список ``(row_no, [строки ячеек])``.
+    """Читает ``.csv``/``.txt``/``.tsv`` или ``.xlsx`` в строки ``(row_no, [ячейки])``.
 
-    ``row_no`` — номер строки в файле (CSV: номер записи по ``line_num``; XLSX:
-    номер строки листа), с 1. Формат — по расширению; иначе ``DenarImportError``.
+    Текстовые файлы (``.csv``, ``.txt``, ``.tsv``) читаются одинаково — как CSV
+    с разделителем ``;``, ``,`` или табуляцией (по первой строке). ``row_no`` —
+    номер строки в файле (CSV: номер записи по ``line_num``; XLSX: номер строки
+    листа), с 1. Формат — по расширению; иначе ``DenarImportError``.
     """
     file_path = Path(path)
     suffix = file_path.suffix.lower()
-    if suffix == ".csv":
+    if suffix in (".csv", ".txt", ".tsv"):
         return _read_csv(file_path)
     if suffix in (".xlsx", ".xlsm"):
         return _read_xlsx(file_path, sheet)
     raise DenarImportError(
-        f"неподдерживаемый формат {suffix or '(без расширения)'}: ожидается .csv "
-        "или .xlsx (PDF импортируется через import_pdf / CLI по расширению .pdf)"
+        f"неподдерживаемый формат {suffix or '(без расширения)'}: ожидается .csv, "
+        ".txt, .tsv или .xlsx (старый формат .xls сохраните как .xlsx; PDF "
+        "импортируется через import_pdf / CLI по расширению .pdf)"
     )
 
 
@@ -817,7 +826,7 @@ def import_table(
     skip_rows: int = 0,
     aliases: Mapping[str, str] | None = None,
 ) -> ImportResult:
-    """Импортирует прайс (CSV/XLSX) в ``ImportResult``.
+    """Импортирует прайс (CSV/TXT/TSV/XLSX) в ``ImportResult``.
 
     ``skip_rows`` — сколько первых строк таблицы пропустить (заголовок и т.п.);
     ``row_no`` у цен и пропусков — номер строки в исходной таблице (с 1).
