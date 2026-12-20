@@ -297,22 +297,60 @@ class TestUnitAliases:
             ("кг", Unit.KG, 1),
             ("Кг", Unit.KG, 1),
             ("кг.", Unit.KG, 1),
+            ("Кг.", Unit.KG, 1),
             ("килограмм", Unit.KG, 1),
             ("kg", Unit.KG, 1),
             ("KG", Unit.KG, 1),
             ("г", Unit.KG, 1000),
+            ("г.", Unit.KG, 1000),
+            ("Г.", Unit.KG, 1000),
             ("гр", Unit.KG, 1000),
             ("л", Unit.L, 1),
+            ("л.", Unit.L, 1),
+            ("Л.", Unit.L, 1),
             ("литр", Unit.L, 1),
             ("l", Unit.L, 1),
             ("мл", Unit.L, 1000),
             ("шт", Unit.PCS, 1),
+            ("шт.", Unit.PCS, 1),
+            ("ШТ.", Unit.PCS, 1),
             ("штука", Unit.PCS, 1),
+            ("штуки", Unit.PCS, 1),
+            ("Штуки", Unit.PCS, 1),
             ("pcs", Unit.PCS, 1),
         ],
     )
     def test_alias_resolves(self, raw, unit, multiplier):
         assert resolve_unit(raw) == (unit, multiplier)
+
+    def test_dotted_units_and_shtuki_in_csv(self, tmp_path):
+        path = csv_file(
+            tmp_path,
+            "price.csv",
+            "Товар;Цена;Ед\n"
+            "Яйца;7,90;шт.\n"
+            "Хлеб;30,00;штуки\n"
+            "Специи;12,50;г.\n"
+            "Молоко;90,00;л.\n"
+            "Говядина;520,00;кг.\n"
+            "Сахар;80,00;упак\n",
+        )
+        result = import_table(path, source_id="market3", skip_rows=1)
+        assert [
+            (p.item_slug, p.price, p.unit, p.raw_unit) for p in result.prices
+        ] == [
+            ("yaytsa", Money(790), Unit.PCS, "шт."),
+            ("khleb", Money(3000), Unit.PCS, "штуки"),
+            ("spetsii", Money(1_250_000), Unit.KG, "г."),
+            ("moloko", Money(9000), Unit.L, "л."),
+            ("govyadina", Money(52000), Unit.KG, "кг."),
+        ]
+        assert result.imported_count == 5
+        assert result.skipped == [
+            importers.SkippedRow(
+                7, "неизвестная единица: упак", ("Сахар", "80,00", "упак")
+            )
+        ]
 
     @pytest.mark.parametrize("raw", ["упак", "пачка", "тонна", "", "   "])
     def test_unknown_alias(self, raw):

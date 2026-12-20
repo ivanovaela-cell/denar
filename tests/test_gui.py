@@ -629,11 +629,15 @@ def test_post_too_large_returns_413():
     server, thread, url = _short_server(max_body=64)
     try:
         body = json.dumps({"den": _upload("big.den", "x" * 500)}).encode("utf-8")
-        error = _post_raw(url + "/api/calculate", body)
-        assert error.code == 413
-        data = json.loads(error.read().decode("utf-8"))
-        assert data["ok"] is False
-        assert "слишком большой" in data["error"]
+        # несколько раз подряд: ответ 413 должен доходить целиком. Сервер
+        # дочитывает и отбрасывает тело запроса, иначе на Windows закрытие
+        # сокета с непрочитанными данными (RST) может оборвать ответ.
+        for _ in range(5):
+            error = _post_raw(url + "/api/calculate", body)
+            assert error.code == 413
+            data = json.loads(error.read().decode("utf-8"))
+            assert data["ok"] is False
+            assert "слишком большой" in data["error"]
     finally:
         server.shutdown()
         server.server_close()

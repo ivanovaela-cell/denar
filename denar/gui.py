@@ -89,6 +89,7 @@ from .units import DenarUnitError
 
 __all__ = [
     "DEFAULT_IDLE_TIMEOUT",
+    "DRAIN_BODY_BYTES",
     "GUI_HOST",
     "MAX_BODY_BYTES",
     "PAGE_HTML",
@@ -113,6 +114,12 @@ DEFAULT_IDLE_TIMEOUT = 1800
 
 #: Максимальный размер тела запроса (base64-файлы прайса и .den) — 64 МБ.
 MAX_BODY_BYTES = 64 * 1024 * 1024
+
+#: Сколько байт тела отклонённого запроса (413/404) дочитать и отбросить перед
+#: ответом: на Windows закрытие сокета с непрочитанными данными шлёт RST, и
+#: клиент может не увидеть ответ. Ограничено, чтобы гигантский запрос не
+#: читался целиком.
+DRAIN_BODY_BYTES = 1024 * 1024
 
 #: Страница окна расчёта (HTML с подставленной версией пакета).
 PAGE_HTML: str = PAGE_TEMPLATE.replace("{{VERSION}}", __version__)
@@ -695,6 +702,7 @@ class GuiHandler(BaseHTTPRequestHandler):
         if length < 0:
             raise _BodyError(400, "некорректный Content-Length")
         if length > self.server.max_body:
+            self._drain_body(length)
             raise _BodyError(
                 413,
                 f"слишком большой запрос: {length} байт "
@@ -708,6 +716,26 @@ class GuiHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise _BodyError(400, "ожидался JSON-объект")
         return data
+
+    def _drain_body(self, length: int | None = None) -> None:
+        """Дочитывает и отбрасывает тело запроса (не больше ``DRAIN_BODY_BYTES``).
+
+        Вызывается перед ответом-ошибкой (413/404), когда тело не читалось:
+        иначе закрытие сокета с непрочитанными данными на Windows шлёт RST, и
+        клиент может не увидеть ответ. ``length`` — уже разобранный
+        Content-Length; без него он берётся из заголовка.
+        """
+        if length is None:
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return
+        remaining = min(max(length, 0), DRAIN_BODY_BYTES)
+        while remaining > 0:
+            chunk = self.rfile.read(min(remaining, 65536))
+            if not chunk:
+                break
+            remaining -= len(chunk)
 
     # --- GET ---
 
@@ -738,6 +766,7 @@ class GuiHandler(BaseHTTPRequestHandler):
             elif path == "/api/quit":
                 self._post_quit()
             else:
+                self._drain_body()
                 self._send_json(404, {"ok": False, "error": f"неизвестный адрес: {path}"})
         except _BodyError as exc:
             self._send_json(exc.status, {"ok": False, "error": exc.message})
