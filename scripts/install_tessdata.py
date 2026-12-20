@@ -58,7 +58,15 @@ def download(name: str, url: str, target_dir: Path, *, force: bool = False) -> P
     return dest
 
 
+def _setup_stdout() -> None:
+    """UTF-8 для вывода: кириллица не должна падать на Windows-консоли и в CI."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _setup_stdout()
     parser = argparse.ArgumentParser(
         description="Скачать данные Tesseract (rus + eng) для OCR сканов PDF."
     )
