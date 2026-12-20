@@ -8,9 +8,10 @@
     denar doctor
     denar version
 
-Без аргументов в окне консоли (двойной щелчок по ``Denar.cmd``) открывается
-русское меню; ``denar import`` без аргументов — мастер импорта прайса с
-вопросами. ``denar import`` и ``denar report`` передают свои аргументы в
+Без аргументов в окне консоли открывается русское меню; ``denar gui`` —
+окно расчёта в браузере (его запускает ``Denar.cmd`` без аргументов);
+``denar import`` без аргументов — мастер импорта прайса с вопросами.
+``denar import`` и ``denar report`` передают свои аргументы в
 ``denar.import_prices`` / ``denar.report`` без изменений (все флаги и коды
 возврата — там же).
 
@@ -79,6 +80,9 @@ Denar {__version__} — калькуляция себестоимости и и�
       проверить расчёт и условия check (код 0 — всё в порядке, 1 — есть провал)
   denar doctor
       диагностика: версия, модули (Excel/PDF/OCR), данные Tesseract
+  denar gui [--no-browser] [--port N]
+      окно расчёта в браузере: прайс, .den, «Рассчитать», Excel
+      (его же запускает Denar.cmd без аргументов)
   denar version
       версия программы
 
@@ -475,12 +479,20 @@ def _cmd_compare(rest: list[str]) -> int:
     return _report_main(argv, prog="denar compare")
 
 
+def _cmd_gui(rest: list[str]) -> int:
+    """``denar gui``: окно расчёта в браузере (см. ``denar.gui``)."""
+    from .gui import main as _gui_main
+
+    return _gui_main(rest)
+
+
 _COMMANDS = {
     "import": _cmd_import,
     "report": _cmd_report,
     "compare": _cmd_compare,
     "check": _cmd_check,
     "doctor": _cmd_doctor,
+    "gui": _cmd_gui,
 }
 
 
@@ -517,7 +529,7 @@ def main(argv: list[str] | None = None) -> int:
     if handler is None:
         print(
             f"Ошибка: неизвестная команда {name!r}: доступны "
-            "import, report, compare, check, doctor, version",
+            "import, report, compare, check, doctor, version, gui",
             file=sys.stderr,
         )
         print("Подсказка: denar --help — список команд и примеры", file=sys.stderr)

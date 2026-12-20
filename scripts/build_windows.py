@@ -15,8 +15,11 @@
    ``pypdfium2`` (+ ``pypdfium2_raw``) и данные Tesseract ``share/tessdata``;
 5. в корень архива: ``Denar.cmd``, ``START-HERE.txt``, ``examples/``, ``docs/``,
    ``README.md``, ``LICENSE``, ``THIRD_PARTY_NOTICES.md``, ``CHANGELOG.md``;
+   ``Denar.cmd`` без аргументов открывает окно расчёта в браузере
+   (``pythonw.exe -m denar gui``), с аргументами — CLI, без GUI — меню;
 6. zip в ``dist/`` + файл ``.sha256``; 7. smoke-тест собранного ``python.exe``
-   (``version``, ``report``, а без ``--lite`` — импорт скана с OCR).
+   (``version``, ``report``, ``check``, ``gui --self-test``, а без ``--lite`` —
+   импорт скана с OCR).
 
 Сеть нужна только для скачивания embeddable Python (и данных Tesseract, если их
 нет в текущем окружении). Сообщения — по-английски (ASCII), чтобы сборка
@@ -100,21 +103,39 @@ TESSDATA_URLS = {
 #: Файлы, которые не тащим в архив.
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
 
-#: Лаунчер в корне архива: двойной щелчок -> меню; аргументы пробрасываются.
+#: Лаунчер в корне архива: двойной щелчок (без аргументов) -> окно расчёта в
+#: браузере (``denar gui`` через ``pythonw.exe``, без окна консоли); аргументы
+#: (report/check/doctor/version…) пробрасываются в CLI как раньше. Если GUI
+#: недоступен (нет pythonw.exe или ``denar.gui`` не импортируется) — текстовое
+#: меню. Файл пишется в UTF-8 (после ``chcp 65001`` кириллица читается в cmd).
 LAUNCHER = (
     "@echo off\r\n"
     "chcp 65001 >nul\r\n"
     "setlocal\r\n"
     'set "PYTHONUTF8=1"\r\n'
     'set "DENAR_TESSDATA=%~dp0share\\tessdata"\r\n'
+    'cd /d "%~dp0"\r\n'
+    'if "%~1"=="" goto gui\r\n'
     '"%~dp0python\\python.exe" -m denar %*\r\n'
-    'if "%~1"=="" pause\r\n'
+    "exit /b %ERRORLEVEL%\r\n"
+    "\r\n"
+    ":gui\r\n"
+    'if not exist "%~dp0python\\pythonw.exe" goto menu\r\n'
+    '"%~dp0python\\python.exe" -c "import denar.gui" >nul 2>nul\r\n'
+    "if errorlevel 1 goto menu\r\n"
+    'start "" "%~dp0python\\pythonw.exe" -m denar gui\r\n'
+    "exit /b 0\r\n"
+    "\r\n"
+    ":menu\r\n"
+    '"%~dp0python\\python.exe" -m denar\r\n'
+    "pause\r\n"
+    "exit /b 0\r\n"
 )
 
 #: Шапка START-HERE.txt (дальше — текст docs/QUICKSTART.md).
 START_HEADER = (
     "Denar — быстрый старт\n"
-    "Двойной щелчок по Denar.cmd откроет меню. "
+    "Двойной щелчок по Denar.cmd откроет окно расчёта в браузере. "
     "То же самое с картинками и ссылками: docs\\QUICKSTART.md\n\n"
 )
 
@@ -185,8 +206,8 @@ def prepare_tessdata(bundle: Path, cache: Path) -> Path:
 
 
 def write_launcher(bundle: Path) -> None:
-    """Пишет ``Denar.cmd`` (CRLF, ASCII): double-click -> меню, аргументы — дальше."""
-    (bundle / "Denar.cmd").write_text(LAUNCHER, encoding="ascii", newline="")
+    """Пишет ``Denar.cmd`` (CRLF, UTF-8): double-click -> GUI, аргументы — дальше."""
+    (bundle / "Denar.cmd").write_text(LAUNCHER, encoding="utf-8", newline="")
 
 
 def write_start_here(bundle: Path) -> None:
@@ -271,6 +292,14 @@ def smoke(bundle: Path, python_exe: Path, *, ocr: bool) -> None:
             f"smoke failed: check rc={result.returncode} err={result.stderr!r}"
         )
     print("  smoke: check examples/borscht.den -> exit 0")
+
+    result = run(["gui", "--self-test"])
+    if result.returncode != 0 or "gui self-test: ok" not in result.stdout:
+        raise SystemExit(
+            f"smoke failed: gui self-test rc={result.returncode} "
+            f"out={result.stdout!r} err={result.stderr!r}"
+        )
+    print("  smoke: gui --self-test -> ok")
 
     if not ocr:
         return

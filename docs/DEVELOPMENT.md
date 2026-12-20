@@ -36,18 +36,29 @@ python scripts/install_tessdata.py
 ## Тесты
 
 ```
-python -m pytest            # весь набор (541 тест)
+python -m pytest            # весь набор (590 тестов)
 python -m pytest -q tests/test_cli.py
+python -m pytest -q tests/test_gui.py   # окно расчёта: сервер, API, Excel, «Выход»
 ```
 
 OCR-тесты используют настоящий Tesseract (`examples/sample_scan.pdf`) и
-пропускаются, если нет `tesserocr`/`pypdfium2`/данных Tesseract.
+пропускаются, если нет `tesserocr`/`pypdfium2`/данных Tesseract. Тесты GUI
+(`tests/test_gui.py`) поднимают локальный сервер в потоке и ходят в него через
+`urllib` — дисплей и браузер не нужны.
+
+Окно расчёта вживую (из корня репозитория):
+
+```
+python -m denar gui             # откроется браузер: выбор прайса, .den, «Рассчитать»
+python -m denar gui --no-browser --port 8765
+python -m denar gui --self-test # проверка серверной части без браузера
+```
 
 ## Структура репозитория
 
 ```
 denar/            пакет: money, units, parser, evaluator, provenance, compare,
-                  report, importers, import_prices, cli, _console
+                  report, importers, import_prices, cli, gui, _gui_page, _console
 tests/            pytest-тесты по модулям
 examples/         borscht.den и примеры прайсов (xlsx, pdf, скан pdf)
 scripts/          check_borscht.py, install_tessdata.py, build_windows.py
@@ -63,7 +74,7 @@ docs/             документация (QUICKSTART, CLI, LANGUAGE, IMPORT, A
 python -m pip wheel . --no-deps -w dist
 ```
 
-Портативный архив для Windows (`dist/denar-0.1.0-win64.zip`):
+Портативный архив для Windows (`dist/denar-0.2.0-win64.zip`):
 
 ```
 python scripts/build_windows.py
@@ -72,9 +83,15 @@ python scripts/build_windows.py --lite      # без OCR: меньше разм�
 
 Скрипт скачивает embeddable Python (та же версия, что у текущего интерпретатора),
 копирует пакет и зависимости из текущего окружения, кладёт данные Tesseract,
-добавляет `Denar.cmd`, упаковывает zip, считает SHA256 и делает smoke-тест:
-`python.exe -m denar version`, `report examples/borscht.den`, а без `--lite` —
-`import examples/sample_scan.pdf --ocr`.
+добавляет `Denar.cmd` (без аргументов — окно в браузере через `pythonw.exe`,
+с аргументами — CLI, без окна — текстовое меню), упаковывает zip, считает
+SHA256 и делает smoke-тест: `python.exe -m denar version`,
+`report examples/borscht.den`, `check examples/borscht.den`,
+`gui --self-test`, а без `--lite` — `import examples/sample_scan.pdf --ocr`.
+
+Окно расчёта (`denar/gui.py`) использует только стандартную библиотеку
+(`http.server`, `json`, `base64`, `webbrowser`), поэтому входит и в полный, и в
+`--lite` архив. Tkinter не используется: в embeddable Python нет `_tkinter`.
 
 ## Выпуск релиза
 
