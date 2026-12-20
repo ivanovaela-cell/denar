@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Install (all extras + dev)
+        run: python -m pip install -e ".[dev]"
+      - name: Tesseract data (OCR)
+        run: python scripts/install_tessdata.py
+      - name: Tests
+        run: python -m pytest -q
+      - name: Wheel
+        run: python -m pip wheel . --no-deps -w dist
+      - name: Portable bundle (full, with OCR)
+        run: python scripts/build_windows.py
+      - name: Portable bundle (lite, no OCR)
+        run: python scripts/build_windows.py --lite
+      - name: SHA256SUMS
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -File |
+            Where-Object { $_.Name -notlike "*.sha256" -and $_.Name -ne "SHA256SUMS" } |
+            ForEach-Object {
+              "{0}  {1}" -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+            } |
+            Set-Content -Encoding ascii dist/SHA256SUMS
+          Get-Content dist/SHA256SUMS
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*.whl
+            dist/SHA256SUMS
+          generate_release_notes: true

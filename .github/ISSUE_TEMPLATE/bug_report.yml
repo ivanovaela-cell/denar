@@ -1,0 +1,53 @@
+name: Ошибка в работе Denar
+description: Что-то работает не так, как ожидалось
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за обращение! Приложите, пожалуйста, вывод диагностики:
+        выполните `denar doctor` (в портативном архиве это пункт 5 меню) и
+        вставьте результат ниже — так ошибку будет гораздо проще найти.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Что произошло
+      description: Что вы делали и что получилось (текст ошибки — целиком)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Что ожидалось
+  - type: input
+    id: version
+    attributes:
+      label: Версия Denar
+      description: "Вывод `denar version`, например: Denar 0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: Как запускаете
+      options:
+        - Портативный архив denar-*-win64.zip (Denar.cmd)
+        - Команда denar / python -m denar после установки
+        - Python API
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Вывод `denar doctor`
+      description: Результат команды `denar doctor` (или пункт 5 меню)
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Файлы и шаги
+      description: |
+        Если можно — приложите прайс или .den (без конфиденциальных данных)
+        и точную команду, которая воспроизводит проблему.

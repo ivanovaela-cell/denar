@@ -1,0 +1,34 @@
+name: Идея или улучшение
+description: Чего не хватает в Denar
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Какую задачу нужно решить
+      description: Что вы делаете сейчас и что мешает
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Как это могло бы выглядеть
+      description: Пример команды, файла .den или отчёта — если есть представление
+  - type: input
+    id: version
+    attributes:
+      label: Версия Denar
+      description: "Вывод `denar version`, например: Denar 0.1.0"
+  - type: dropdown
+    id: area
+    attributes:
+      label: Что это касается
+      options:
+        - Импорт прайсов (Excel/CSV/PDF/OCR)
+        - Расчёт и язык .den
+        - Отчёты и Excel
+        - Команда denar и портативная сборка
+        - Документация
+        - Другое
+    validations:
+      required: true

@@ -1,0 +1,45 @@
+# Себестоимость борща (пример из README)
+source market  "Рынок, 15.01.2026" date "2026-01-15"
+source market2 "Рынок, 01.02.2026 (новая цена муки)" date "2026-02-01"
+
+price beef         520,00 per kg from market
+price potato        35,00 per kg from market
+price beetroot      28,00 per kg from market
+price cabbage       30,00 per kg from market
+price carrot        32,00 per kg from market
+price onion         40,00 per kg from market
+price tomato_paste 380,00 per kg from market
+price oil          180,00 per l  from market
+price salt          15,00 per kg from market
+price water          5,00 per l  from market
+price flour         45,90 per kg from market
+
+price beef         520,00 per kg from market2
+price potato        35,00 per kg from market2
+price beetroot      28,00 per kg from market2
+price cabbage       30,00 per kg from market2
+price carrot        32,00 per kg from market2
+price onion         40,00 per kg from market2
+price tomato_paste 380,00 per kg from market2
+price oil          180,00 per l  from market2
+price salt          15,00 per kg from market2
+price water          5,00 per l  from market2
+price flour         52,00 per kg from market2
+
+yield borscht 10 portion
+
+norm borscht beef         0,150 kg per portion
+norm borscht potato       0,200 kg per portion
+norm borscht beetroot     0,150 kg per portion
+norm borscht cabbage      0,100 kg per portion
+norm borscht carrot       0,050 kg per portion
+norm borscht onion        0,050 kg per portion
+norm borscht tomato_paste 0,030 kg per portion
+norm borscht oil          0,010 l  per portion
+norm borscht salt         0,005 kg per portion
+norm borscht water        0,300 l  per portion
+norm borscht flour        0,050 kg per portion
+
+rule borscht = sum(beef, potato, beetroot, cabbage, carrot, onion, tomato_paste, oil, salt, water, flour)
+round borscht 2
+check borscht <= 130,00 "Себестоимость порции борща не должна превышать 130 руб"

@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "denar"
+dynamic = ["version"]
+description = "Denar — калькуляция себестоимости блюд: импорт прайсов (Excel/CSV/PDF/OCR), точный расчёт, отчёт в Excel"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "alex-gerek" }]
+keywords = [
+    "costing",
+    "cost-accounting",
+    "accounting",
+    "excel",
+    "price-list",
+    "ocr",
+    "russian",
+    "calculator",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: MIT License",
+    "Natural Language :: Russian",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial :: Accounting",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# Ядро (расчёт, .den, текстовый отчёт, CSV) работает без зависимостей.
+excel = ["openpyxl>=3.1"]
+pdf = ["pdfplumber>=0.11"]
+ocr = ["pypdfium2>=5.0", "tesserocr>=2.7"]
+all = [
+    "openpyxl>=3.1",
+    "pdfplumber>=0.11",
+    "pypdfium2>=5.0",
+    "tesserocr>=2.7",
+]
+dev = [
+    "pytest>=8",
+    "reportlab>=4",
+    "openpyxl>=3.1",
+    "pdfplumber>=0.11",
+    "pypdfium2>=5.0",
+    "tesserocr>=2.7",
+]
+
+[project.scripts]
+denar = "denar.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/alex-gerek/denar"
+Source = "https://github.com/alex-gerek/denar"
+
+[tool.setuptools]
+packages = ["denar"]
+
+[tool.setuptools.dynamic]
+version = { attr = "denar.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

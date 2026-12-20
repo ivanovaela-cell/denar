@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Инструменты разработки
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Результаты расчётов и черновики вне examples/
+/book.den
+/market*.den
+/*.xlsx
+!/examples/*.xlsx
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

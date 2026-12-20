@@ -1,0 +1,15 @@
+# Полный набор для разработки и всех возможностей
+# (эквивалент: python -m pip install -e ".[all,dev]"):
+#   openpyxl   — Excel (.xlsx) и Excel-отчёты
+#   pdfplumber — PDF с текстовым слоем
+#   pypdfium2  — рендер страниц PDF для OCR
+#   tesserocr  — OCR сканов (нужны данные Tesseract: python scripts/install_tessdata.py)
+#   reportlab  — генерация PDF-примеров в тестах
+#   pytest     — тесты
+openpyxl
+pdfplumber
+pypdfium2
+reportlab
+tesserocr
+pytest
+
