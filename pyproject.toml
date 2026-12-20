@@ -9,7 +9,7 @@ description = "Denar — калькуляция себестоимости бл�
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
-authors = [{ name = "alex-gerek" }]
+authors = [{ name = "ivanovaela-cell" }]
 keywords = [
     "costing",
     "cost-accounting",
@@ -58,8 +58,8 @@ dev = [
 denar = "denar.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/alex-gerek/denar"
-Source = "https://github.com/alex-gerek/denar"
+Homepage = "https://github.com/ivanovaela-cell/denar"
+Source = "https://github.com/ivanovaela-cell/denar"
 
 [tool.setuptools]
 packages = ["denar"]
